@@ -18,8 +18,7 @@ from . import embeddings
 _STORE_DIR = os.path.join(os.path.dirname(__file__), "..", "storage")
 _DB_PATH = os.path.join(_STORE_DIR, "lostfound.json")
 
-# item = {id, kind, title, description, category, location, contact,
-#         image (data-uri), embedding, created_at}
+
 _ITEMS: list[dict] = []
 
 

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   listLostFound,
   LostFoundItem,
@@ -11,6 +11,18 @@ const TEAL = "#23d0c5";
 const CATEGORIES = ["Bag / Luggage", "Electronics", "Documents", "Wallet / Purse", "Jewellery", "Person", "Other"];
 
 type Tab = "report" | "search";
+
+// Colour of the "I FOUND" / "I LOST" pill when it is selected.
+function kindColor(k: "lost" | "found"): string {
+  return k === "found" ? "var(--green)" : "var(--amber)";
+}
+
+// Colour of the match percentage in a MatchRow.
+function scoreColor(score: number): string {
+  if (score > 70) return "var(--green)";
+  if (score > 45) return "var(--amber)";
+  return "var(--text-dim)";
+}
 
 export default function LostFound() {
   const [tab, setTab] = useState<Tab>("report");
@@ -31,6 +43,7 @@ export default function LostFound() {
       <div className="flex gap-2">
         {(["report", "search"] as Tab[]).map((t) => (
           <button
+            type="button"
             key={t}
             onClick={() => setTab(t)}
             className="pill"
@@ -64,7 +77,7 @@ export default function LostFound() {
   );
 }
 
-function ReportForm({ onReported }: { onReported: () => void }) {
+function ReportForm({ onReported }: Readonly<{ onReported: () => void }>) {
   const [kind, setKind] = useState<"lost" | "found">("found");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -75,7 +88,6 @@ function ReportForm({ onReported }: { onReported: () => void }) {
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   const [matches, setMatches] = useState<LostFoundItem[] | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const pick = (f?: File | null) => {
     if (!f) return;
@@ -110,6 +122,7 @@ function ReportForm({ onReported }: { onReported: () => void }) {
         <div className="flex gap-2 mb-4">
           {(["found", "lost"] as const).map((k) => (
             <button
+              type="button"
               key={k}
               onClick={() => setKind(k)}
               className="pill"
@@ -117,8 +130,8 @@ function ReportForm({ onReported }: { onReported: () => void }) {
                 cursor: "pointer",
                 padding: "0.4rem 0.9rem",
                 color: kind === k ? "#fff" : "var(--text-dim)",
-                background: kind === k ? (k === "found" ? "var(--green)" : "var(--amber)") : "transparent",
-                borderColor: kind === k ? (k === "found" ? "var(--green)" : "var(--amber)") : "var(--border)",
+                background: kind === k ? kindColor(k) : "transparent",
+                borderColor: kind === k ? kindColor(k) : "var(--border)",
               }}
             >
               {k === "found" ? "I FOUND something" : "I LOST something"}
@@ -126,10 +139,9 @@ function ReportForm({ onReported }: { onReported: () => void }) {
           ))}
         </div>
 
-        <div
+        <label
           className="dropzone flex items-center justify-center p-4 mb-3"
           style={{ minHeight: 160 }}
-          onClick={() => inputRef.current?.click()}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
@@ -145,8 +157,8 @@ function ReportForm({ onReported }: { onReported: () => void }) {
               <div className="text-sm">Add a clear photo of the item</div>
             </div>
           )}
-          <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
-        </div>
+          <input type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+        </label>
 
         <div className="flex flex-col gap-3">
           <input className="lf-input" placeholder="Title (e.g. Black leather backpack)" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -160,7 +172,7 @@ function ReportForm({ onReported }: { onReported: () => void }) {
           </div>
           <input className="lf-input" placeholder="Contact (phone / email)" value={contact} onChange={(e) => setContact(e.target.value)} />
           <textarea className="lf-input" placeholder="Description" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
-          <button className="btn btn-primary" style={{ background: `linear-gradient(120deg, ${TEAL}, var(--brand))` }} onClick={submit} disabled={busy}>
+          <button type="button" className="btn btn-primary" style={{ background: `linear-gradient(120deg, ${TEAL}, var(--brand))` }} onClick={submit} disabled={busy}>
             {busy ? "Matching…" : "Submit & auto-match"}
           </button>
         </div>
@@ -174,7 +186,7 @@ function ReportForm({ onReported }: { onReported: () => void }) {
             using visual similarity and surfaces likely matches so owners can be notified.
           </div>
         )}
-        {matches && matches.length === 0 && (
+        {matches?.length === 0 && (
           <div className="text-sm" style={{ color: "var(--text-dim)" }}>
             No visual matches yet. Your report is saved — we&apos;ll keep matching new reports against it.
           </div>
@@ -197,7 +209,6 @@ function SearchByPhoto() {
   const [preview, setPreview] = useState<string | null>(null);
   const [results, setResults] = useState<LostFoundItem[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const run = async (f?: File | null) => {
     if (!f) return;
@@ -215,10 +226,9 @@ function SearchByPhoto() {
     <div className="grid lg:grid-cols-2 gap-5">
       <div className="card p-5">
         <div className="font-semibold mb-3">Search the registry by photo</div>
-        <div
+        <label
           className="dropzone flex items-center justify-center p-6"
           style={{ minHeight: 200 }}
-          onClick={() => inputRef.current?.click()}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
@@ -234,13 +244,13 @@ function SearchByPhoto() {
               <div className="text-sm">Upload a photo of the item / person to find</div>
             </div>
           )}
-          <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={(e) => run(e.target.files?.[0])} />
-        </div>
+          <input type="file" accept="image/*" className="hidden" onChange={(e) => run(e.target.files?.[0])} />
+        </label>
       </div>
       <div className="card p-5">
         <div className="font-semibold mb-3">Closest matches</div>
         {busy && <div className="skeleton" style={{ height: 80 }} />}
-        {!busy && results && results.length === 0 && (
+        {!busy && results?.length === 0 && (
           <div className="text-sm" style={{ color: "var(--text-dim)" }}>No items in the registry match yet.</div>
         )}
         {!busy && results && (
@@ -261,7 +271,7 @@ function SearchByPhoto() {
   );
 }
 
-function MatchRow({ item }: { item: LostFoundItem }) {
+function MatchRow({ item }: Readonly<{ item: LostFoundItem }>) {
   const score = Math.round((item.match_score ?? 0) * 100);
   return (
     <div className="flex gap-3 p-3 rounded-xl items-center" style={{ background: "var(--surface-2)" }}>
@@ -275,7 +285,7 @@ function MatchRow({ item }: { item: LostFoundItem }) {
       </div>
       <div className="text-right">
         <div className="text-xs" style={{ color: "var(--text-faint)" }}>match</div>
-        <div className="font-extrabold" style={{ color: score > 70 ? "var(--green)" : score > 45 ? "var(--amber)" : "var(--text-dim)" }}>
+        <div className="font-extrabold" style={{ color: scoreColor(score) }}>
           {score}%
         </div>
       </div>
@@ -283,7 +293,7 @@ function MatchRow({ item }: { item: LostFoundItem }) {
   );
 }
 
-function Gallery({ items }: { items: LostFoundItem[] }) {
+function Gallery({ items }: Readonly<{ items: LostFoundItem[] }>) {
   if (items.length === 0) return null;
   return (
     <div>

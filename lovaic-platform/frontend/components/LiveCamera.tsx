@@ -10,25 +10,31 @@ const CW = 640; // capture width sent to the engine
 
 type Sub = "webcam" | "stream";
 
+type LiveCameraProps = Readonly<{
+  mode: DetectMode;
+  accent?: string;
+  seg?: boolean;
+  privacy?: boolean;
+  gender?: boolean;
+}>;
+
+// Props shared by the Webcam and RemoteStream views.
+type ViewProps = Readonly<{ mode: DetectMode; accent: string; seg: boolean; privacy: boolean; gender: boolean }>;
+
 export default function LiveCamera({
   mode,
   accent = "#6c63ff",
   seg = false,
   privacy = false,
   gender = false,
-}: {
-  mode: DetectMode;
-  accent?: string;
-  seg?: boolean;
-  privacy?: boolean;
-  gender?: boolean;
-}) {
+}: LiveCameraProps) {
   const [sub, setSub] = useState<Sub>("webcam");
   return (
     <div>
       <div className="flex gap-2 mb-4">
         {(["webcam", "stream"] as Sub[]).map((s) => (
           <button
+            type="button"
             key={s}
             onClick={() => setSub(s)}
             className="pill"
@@ -66,7 +72,7 @@ interface Box {
 const DETECT_INTERVAL = 300; // ms between engine calls (throttle → light on CPU)
 const LERP = 0.35; // box glide factor per animation frame
 
-function Webcam({ mode, accent, seg, privacy, gender }: { mode: DetectMode; accent: string; seg: boolean; privacy: boolean; gender: boolean }) {
+function Webcam({ mode, accent, seg, privacy, gender }: ViewProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -87,7 +93,7 @@ function Webcam({ mode, accent, seg, privacy, gender }: { mode: DetectMode; acce
   const render = useCallback(() => {
     const c = overlayRef.current;
     const v = videoRef.current;
-    if (c && v && v.videoWidth) {
+    if (c && v?.videoWidth) {
       const ch = Math.round((CW * v.videoHeight) / v.videoWidth);
       if (c.width !== CW) c.width = CW;
       if (c.height !== ch) c.height = ch;
@@ -258,6 +264,7 @@ function Webcam({ mode, accent, seg, privacy, gender }: { mode: DetectMode; acce
         <canvas ref={canvasRef} className="hidden" />
 
         <button
+          type="button"
           className={`btn w-full mt-3 ${running ? "btn-ghost" : "btn-primary"}`}
           style={running ? {} : { background: `linear-gradient(120deg, ${accent}, var(--brand))` }}
           onClick={running ? stop : start}
@@ -277,7 +284,7 @@ function Webcam({ mode, accent, seg, privacy, gender }: { mode: DetectMode; acce
 }
 
 /* --------------------------- REMOTE STREAM --------------------------- */
-function RemoteStream({ mode, accent, seg, privacy, gender }: { mode: DetectMode; accent: string; seg: boolean; privacy: boolean; gender: boolean }) {
+function RemoteStream({ mode, accent, seg, privacy, gender }: ViewProps) {
   const [url, setUrl] = useState("");
   const [active, setActive] = useState<string | null>(null);
   const [count, setCount] = useState(false);
@@ -303,6 +310,7 @@ function RemoteStream({ mode, accent, seg, privacy, gender }: { mode: DetectMode
     <div className="grid lg:grid-cols-2 gap-5">
       <div className="card p-5">
         <button
+          type="button"
           className="btn btn-primary w-full mb-4"
           style={{ background: `linear-gradient(120deg, ${accent}, var(--brand))` }}
           onClick={() => connectTo("sample")}
@@ -324,7 +332,7 @@ function RemoteStream({ mode, accent, seg, privacy, gender }: { mode: DetectMode
         />
         <div className="flex flex-wrap gap-2 mt-3">
           {samples.map((s) => (
-            <button key={s.label} className="pill" style={{ cursor: "pointer", color: "var(--text-dim)" }} onClick={() => setUrl(s.value)}>
+            <button type="button" key={s.label} className="pill" style={{ cursor: "pointer", color: "var(--text-dim)" }} onClick={() => setUrl(s.value)}>
               {s.label}
             </button>
           ))}
@@ -332,6 +340,7 @@ function RemoteStream({ mode, accent, seg, privacy, gender }: { mode: DetectMode
 
         {/* NVR discovery */}
         <button
+          type="button"
           className="pill mt-3"
           style={{ cursor: "pointer", color: showDiscover ? accent : "var(--text-dim)", borderColor: showDiscover ? accent : "var(--border)" }}
           onClick={() => setShowDiscover((v) => !v)}
@@ -354,7 +363,7 @@ function RemoteStream({ mode, accent, seg, privacy, gender }: { mode: DetectMode
         <div className="flex items-center justify-between mt-4 p-3 rounded-xl" style={{ background: "var(--surface-2)" }}>
           <label className="flex items-center gap-2 text-sm cursor-pointer">
             <input type="checkbox" checked={count} onChange={(e) => setCount(e.target.checked)} />
-            Count footfall (line crossings — IN / OUT)
+            <span>Count footfall (line crossings — IN / OUT)</span>
           </label>
           {count && (
             <select
@@ -380,15 +389,15 @@ function RemoteStream({ mode, accent, seg, privacy, gender }: { mode: DetectMode
         <div className="flex items-center justify-between mt-3 p-3 rounded-xl" style={{ background: "var(--surface-2)" }}>
           <label className="flex items-center gap-2 text-sm cursor-pointer">
             <input type="checkbox" checked={editZone} onChange={(e) => setEditZone(e.target.checked)} />
-            ✏️ Edit zone / line on the feed
+            <span>✏️ Edit zone / line on the feed</span>
           </label>
           <div className="flex gap-2">
-            <button className="pill" style={{ cursor: "pointer", color: "var(--text-dim)" }}
+            <button type="button" className="pill" style={{ cursor: "pointer", color: "var(--text-dim)" }}
               onClick={() => setZone({ linePos: 0.5, roi: null })}>
               Reset
             </button>
             {editZone && lastSrc && (
-              <button className="pill" style={{ cursor: "pointer", color: accent, borderColor: accent }}
+              <button type="button" className="pill" style={{ cursor: "pointer", color: accent, borderColor: accent }}
                 onClick={() => connectTo(lastSrc)}>
                 Apply ✓
               </button>
@@ -404,6 +413,7 @@ function RemoteStream({ mode, accent, seg, privacy, gender }: { mode: DetectMode
 
         <div className="flex gap-2 mt-4">
           <button
+            type="button"
             className="btn btn-primary flex-1"
             style={{ background: `linear-gradient(120deg, ${accent}, var(--brand))` }}
             onClick={() => url.trim() && connectTo(url.trim())}
@@ -411,7 +421,7 @@ function RemoteStream({ mode, accent, seg, privacy, gender }: { mode: DetectMode
             Connect & analyze
           </button>
           {active && (
-            <button className="btn btn-ghost" onClick={() => setActive(null)}>
+            <button type="button" className="btn btn-ghost" onClick={() => setActive(null)}>
               Disconnect
             </button>
           )}
@@ -450,15 +460,26 @@ function RemoteStream({ mode, accent, seg, privacy, gender }: { mode: DetectMode
 }
 
 /* --------------------------- shared panel --------------------------- */
+// Gives each recommendation a stable React key from its own text. The key is
+// "<occurrence>:<text>", so repeated texts still get unique keys.
+function keyedByText(items: string[]): { text: string; key: string }[] {
+  const seen = new Map<string, number>();
+  return items.map((text) => {
+    const n = (seen.get(text) ?? 0) + 1;
+    seen.set(text, n);
+    return { text, key: `${n}:${text}` };
+  });
+}
+
 function LiveInsight({
   result,
   accent,
   idleText,
-}: {
+}: Readonly<{
   result: DetectResult | null;
   accent: string;
   idleText: string;
-}) {
+}>) {
   return (
     <div className="card p-5">
       <div className="text-sm font-semibold tracking-wide mb-4" style={{ color: "var(--text-dim)" }}>
@@ -485,10 +506,10 @@ function LiveInsight({
           )}
           {result.insight.recommendations.length > 0 && (
             <ul className="flex flex-col gap-2">
-              {result.insight.recommendations.map((r, i) => (
-                <li key={i} className="text-sm flex gap-2 p-3 rounded-xl" style={{ background: "var(--surface-2)" }}>
+              {keyedByText(result.insight.recommendations).map(({ text, key }) => (
+                <li key={key} className="text-sm flex gap-2 p-3 rounded-xl" style={{ background: "var(--surface-2)" }}>
                   <span style={{ color: accent }}>➜</span>
-                  <span>{r}</span>
+                  <span>{text}</span>
                 </li>
               ))}
             </ul>

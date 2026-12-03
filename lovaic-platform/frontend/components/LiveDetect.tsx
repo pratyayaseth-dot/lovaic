@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { detect, DetectResult } from "@/lib/api";
 import { DetectMode } from "@/lib/config";
 import LiveCamera from "./LiveCamera";
@@ -19,17 +19,19 @@ export interface SampleFrame {
   url: string;
 }
 
+type LiveDetectProps = Readonly<{
+  mode: DetectMode;
+  accent?: string;
+  hint?: string;
+  samples?: SampleFrame[];
+}>;
+
 export default function LiveDetect({
   mode,
   accent = "#6c63ff",
   hint,
   samples,
-}: {
-  mode: DetectMode;
-  accent?: string;
-  hint?: string;
-  samples?: SampleFrame[];
-}) {
+}: LiveDetectProps) {
   const [preview, setPreview] = useState<string | null>(null);
   const [result, setResult] = useState<DetectResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -39,7 +41,6 @@ export default function LiveDetect({
   const [seg, setSeg] = useState(true);
   const [privacy, setPrivacy] = useState(false);
   const [gender, setGender] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const run = useCallback(
     async (file: File) => {
@@ -50,7 +51,7 @@ export default function LiveDetect({
       try {
         const r = await detect(file, mode, { seg, privacy, gender });
         setResult(r);
-      } catch (e) {
+      } catch {
         setError(
           "Could not reach the vision engine. Make sure the backend is running on port 8000."
         );
@@ -80,6 +81,41 @@ export default function LiveDetect({
     [run]
   );
 
+  const clearSnapshot = () => {
+    setPreview(null);
+    setResult(null);
+    setError(null);
+  };
+
+  // Which panel to show under the tabs.
+  let content: ReactNode;
+  if (view === "live") {
+    content = <LiveCamera mode={mode} accent={accent} seg={seg} privacy={privacy} gender={gender} />;
+  } else if (view === "scene") {
+    content = <SceneAI mode={mode} accent="#8b83ff" />;
+  } else if (view === "smart") {
+    content = <SmartMonitor mode={mode} accent="#8b83ff" />;
+  } else {
+    content = (
+      <SnapshotView
+        accent={accent}
+        hint={hint}
+        samples={samples}
+        source={source}
+        setSource={setSource}
+        preview={preview}
+        result={result}
+        loading={loading}
+        error={error}
+        seg={seg}
+        privacy={privacy}
+        onFile={onFile}
+        runSample={runSample}
+        onClear={clearSnapshot}
+      />
+    );
+  }
+
   return (
     <div>
       <div className="flex gap-2 mb-4 flex-wrap items-center">
@@ -90,6 +126,7 @@ export default function LiveDetect({
           { id: "smart", label: "⚡ Smart Monitor" },
         ] as const).map((t) => (
           <button
+            type="button"
             key={t.id}
             onClick={() => setView(t.id)}
             className="pill"
@@ -112,19 +149,33 @@ export default function LiveDetect({
         <Toggle on={gender} setOn={setGender} accent="#ff8a4c" label="⚥ Gender" title="Best-effort male/female estimate on detected faces (accurate on clear faces; indicative on crowds)" />
       </div>
 
-      {view === "live" ? (
-        <LiveCamera mode={mode} accent={accent} seg={seg} privacy={privacy} gender={gender} />
-      ) : view === "scene" ? (
-        <SceneAI mode={mode} accent="#8b83ff" />
-      ) : view === "smart" ? (
-        <SmartMonitor mode={mode} accent="#8b83ff" />
-      ) : (
-        SnapshotView()
-      )}
+      {content}
     </div>
   );
+}
 
-  function SnapshotView() {
+type SnapshotViewProps = Readonly<{
+  accent: string;
+  hint?: string;
+  samples?: SampleFrame[];
+  source: string;
+  setSource: (id: string) => void;
+  preview: string | null;
+  result: DetectResult | null;
+  loading: boolean;
+  error: string | null;
+  seg: boolean;
+  privacy: boolean;
+  onFile: (f?: File | null) => void;
+  runSample: (url: string) => void;
+  onClear: () => void;
+}>;
+
+// Snapshot tab: upload / sample frames on the left, engine output on the right.
+function SnapshotView({
+  accent, hint, samples, source, setSource, preview, result, loading, error,
+  seg, privacy, onFile, runSample, onClear,
+}: SnapshotViewProps) {
     return (
     <div className="grid lg:grid-cols-2 gap-5">
       {/* Input side */}
@@ -132,6 +183,7 @@ export default function LiveDetect({
         <div className="flex items-center gap-2 mb-4 flex-wrap">
           {SOURCES.map((s) => (
             <button
+              type="button"
               key={s.id}
               onClick={() => setSource(s.id)}
               className="pill"
@@ -155,6 +207,7 @@ export default function LiveDetect({
             <div className="flex gap-2 overflow-x-auto pb-1">
               {samples.map((s) => (
                 <button
+                  type="button"
                   key={s.url}
                   onClick={() => runSample(s.url)}
                   title={s.label}
@@ -170,10 +223,9 @@ export default function LiveDetect({
           </div>
         )}
 
-        <div
+        <label
           className="dropzone flex flex-col items-center justify-center text-center p-8"
           style={{ minHeight: 260 }}
-          onClick={() => inputRef.current?.click()}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
@@ -201,22 +253,18 @@ export default function LiveDetect({
             </>
           )}
           <input
-            ref={inputRef}
             type="file"
             accept="image/*"
             className="hidden"
             onChange={(e) => onFile(e.target.files?.[0])}
           />
-        </div>
+        </label>
 
         {preview && (
           <button
+            type="button"
             className="btn btn-ghost w-full mt-3"
-            onClick={() => {
-              setPreview(null);
-              setResult(null);
-              setError(null);
-            }}
+            onClick={onClear}
           >
             Clear & analyze another frame
           </button>
@@ -271,7 +319,7 @@ export default function LiveDetect({
             <div className="flex flex-wrap gap-2 mb-4">
               {Object.entries(result.insight.metrics).map(([k, v]) => (
                 <span key={k} className="pill" style={{ color: "var(--text-dim)" }}>
-                  {k.replace(/_/g, " ")}: <b style={{ color: "var(--text)" }}>{v}</b>
+                  {k.replaceAll("_", " ")}: <b style={{ color: "var(--text)" }}>{v}</b>
                 </span>
               ))}
             </div>
@@ -303,14 +351,14 @@ export default function LiveDetect({
                   Recommended actions
                 </div>
                 <ul className="flex flex-col gap-2">
-                  {result.insight.recommendations.map((r, i) => (
+                  {keyedByText(result.insight.recommendations).map(({ text, key }) => (
                     <li
-                      key={i}
+                      key={key}
                       className="text-sm flex gap-2 p-3 rounded-xl"
                       style={{ background: "var(--surface-2)" }}
                     >
                       <span style={{ color: accent }}>➜</span>
-                      <span>{r}</span>
+                      <span>{text}</span>
                     </li>
                   ))}
                 </ul>
@@ -321,7 +369,17 @@ export default function LiveDetect({
       </div>
     </div>
     );
-  }
+}
+
+// Gives each recommendation a stable React key from its own text. The key is
+// "<occurrence>:<text>", so repeated texts still get unique keys.
+function keyedByText(items: string[]): { text: string; key: string }[] {
+  const seen = new Map<string, number>();
+  return items.map((text) => {
+    const n = (seen.get(text) ?? 0) + 1;
+    seen.set(text, n);
+    return { text, key: `${n}:${text}` };
+  });
 }
 
 function Toggle({
@@ -330,15 +388,16 @@ function Toggle({
   accent,
   label,
   title,
-}: {
+}: Readonly<{
   on: boolean;
   setOn: (v: boolean) => void;
   accent: string;
   label: string;
   title?: string;
-}) {
+}>) {
   return (
     <button
+      type="button"
       onClick={() => setOn(!on)}
       title={title}
       className="pill"

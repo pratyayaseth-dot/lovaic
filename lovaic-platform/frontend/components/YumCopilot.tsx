@@ -5,7 +5,6 @@ import {
   AreaChart,
   Bar,
   BarChart,
-  Cell,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -27,7 +26,25 @@ const tooltipStyle = {
 };
 const AXIS = "#8a8fa0"; // neutral grey — legible on both themes
 
+// Adds a palette colour to each data row. Recharts reads `fill` from each row,
+// which replaces the deprecated <Cell fill=…> children (same colours, same order).
+function withPalette<T extends object>(rows: T[]): (T & { fill: string })[] {
+  return rows.map((row, i) => ({ ...row, fill: PALETTE[i % PALETTE.length] }));
+}
+
+// Gives each recommendation a stable React key from its own text. The key is
+// "<occurrence>:<text>", so repeated texts still get unique keys.
+function keyedByText(items: string[]): { text: string; key: string }[] {
+  const seen = new Map<string, number>();
+  return items.map((text) => {
+    const n = (seen.get(text) ?? 0) + 1;
+    seen.set(text, n);
+    return { text, key: `${n}:${text}` };
+  });
+}
+
 interface Msg {
+  id: number; // stable React key
   q: string;
   a: YumCopilotAnswer | null;
 }
@@ -40,6 +57,7 @@ export default function YumCopilot() {
   const [busy, setBusy] = useState(false);
   const [suggested, setSuggested] = useState<string[]>([]);
   const logRef = useRef<HTMLDivElement>(null);
+  const msgIdRef = useRef(0);
 
   useEffect(() => {
     yumInsights().then(setData).catch(() => setErr(true));
@@ -54,7 +72,8 @@ export default function YumCopilot() {
     if (!q.trim() || busy) return;
     setBusy(true);
     setInput("");
-    setMsgs((m) => [{ q, a: null }, ...m]);
+    const id = ++msgIdRef.current;
+    setMsgs((m) => [{ id, q, a: null }, ...m]);
     try {
       const a = await yumCopilot(q);
       setMsgs((m) => m.map((x, i) => (i === 0 ? { ...x, a } : x)));
@@ -188,6 +207,7 @@ export default function YumCopilot() {
         <div className="flex flex-wrap gap-2 mb-3">
           {suggested.map((s) => (
             <button
+              type="button"
               key={s}
               onClick={() => ask(s)}
               disabled={busy}
@@ -209,6 +229,7 @@ export default function YumCopilot() {
             style={{ background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--text)" }}
           />
           <button
+            type="button"
             className="btn btn-primary"
             style={{ background: `linear-gradient(120deg, ${ACCENT}, #ff6584)` }}
             onClick={() => ask(input)}
@@ -224,8 +245,8 @@ export default function YumCopilot() {
               Pick a question above, or type your own. Try &quot;how should I plan staffing?&quot; or &quot;what stock is at waste risk?&quot;
             </div>
           )}
-          {msgs.map((m, i) => (
-            <div key={i} className="fade-up">
+          {msgs.map((m) => (
+            <div key={m.id} className="fade-up">
               <div className="text-sm font-semibold mb-2 flex items-center gap-2">
                 <span style={{ color: ACCENT }}>❯</span> {m.q}
               </div>
@@ -246,7 +267,7 @@ const EMPTY: YumCopilotAnswer = {
   question: "", answer: "", recommendations: [], metrics: [], chart: "", source: "", suggested: [],
 };
 
-function AnswerCard({ a, insights }: { a: YumCopilotAnswer; insights: YumInsights }) {
+function AnswerCard({ a, insights }: Readonly<{ a: YumCopilotAnswer; insights: YumInsights }>) {
   return (
     <div className="p-4 rounded-xl" style={{ background: "var(--surface-2)", borderLeft: `3px solid ${ACCENT}` }}>
       <p className="text-sm" style={{ lineHeight: 1.6 }} dangerouslySetInnerHTML={{ __html: mdBold(a.answer) }} />
@@ -271,10 +292,10 @@ function AnswerCard({ a, insights }: { a: YumCopilotAnswer; insights: YumInsight
             Recommended actions
           </div>
           <ul className="flex flex-col gap-1.5">
-            {a.recommendations.map((r, i) => (
-              <li key={i} className="text-sm flex gap-2">
+            {keyedByText(a.recommendations).map(({ text, key }) => (
+              <li key={key} className="text-sm flex gap-2">
                 <span style={{ color: ACCENT }}>➜</span>
-                <span>{r}</span>
+                <span>{text}</span>
               </li>
             ))}
           </ul>
@@ -291,7 +312,7 @@ function AnswerCard({ a, insights }: { a: YumCopilotAnswer; insights: YumInsight
 }
 
 // Renders the small chart the copilot references, from the already-loaded insights.
-function MiniChart({ chart, insights }: { chart: string; insights: YumInsights }) {
+function MiniChart({ chart, insights }: Readonly<{ chart: string; insights: YumInsights }>) {
   const sr = insights.store_raw;
   if (chart === "hours") return <HoursChart hours={sr.hours} height={150} />;
   if (chart === "categories") return <CategoryDonut cats={sr.categories} height={160} />;
@@ -309,7 +330,7 @@ function MiniChart({ chart, insights }: { chart: string; insights: YumInsights }
   return null;
 }
 
-function HoursChart({ hours, height = 220 }: { hours: { hour: number; sales: number; txns: number }[]; height?: number }) {
+function HoursChart({ hours, height = 220 }: Readonly<{ hours: { hour: number; sales: number; txns: number }[]; height?: number }>) {
   const data = hours.map((h) => ({
     hour: `${h.hour % 12 || 12}${h.hour < 12 ? "a" : "p"}`,
     sales: h.sales,
@@ -332,16 +353,12 @@ function HoursChart({ hours, height = 220 }: { hours: { hour: number; sales: num
   );
 }
 
-function CategoryDonut({ cats, height = 220 }: { cats: { name: string; share: number }[]; height?: number }) {
+function CategoryDonut({ cats, height = 220 }: Readonly<{ cats: { name: string; share: number }[]; height?: number }>) {
   return (
     <div>
       <ResponsiveContainer width="100%" height={height}>
         <PieChart>
-          <Pie data={cats} dataKey="share" nameKey="name" innerRadius={50} outerRadius={80} paddingAngle={3} stroke="none">
-            {cats.map((_, i) => (
-              <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
-            ))}
-          </Pie>
+          <Pie data={withPalette(cats)} dataKey="share" nameKey="name" innerRadius={50} outerRadius={80} paddingAngle={3} stroke="none" />
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [`${v}%`, n as string]} />
         </PieChart>
       </ResponsiveContainer>
@@ -360,24 +377,20 @@ function CategoryDonut({ cats, height = 220 }: { cats: { name: string; share: nu
   );
 }
 
-function SimpleBars({ data, label }: { data: { name: string; value: number }[]; label: string }) {
+function SimpleBars({ data, label }: Readonly<{ data: { name: string; value: number }[]; label: string }>) {
   return (
     <ResponsiveContainer width="100%" height={Math.max(140, data.length * 30)}>
-      <BarChart data={data} layout="vertical" margin={{ left: 10, right: 24 }}>
+      <BarChart data={withPalette(data)} layout="vertical" margin={{ left: 10, right: 24 }}>
         <XAxis type="number" hide />
         <YAxis type="category" dataKey="name" tick={{ fill: AXIS, fontSize: 10 }} width={140} axisLine={false} tickLine={false} />
         <Tooltip contentStyle={tooltipStyle} formatter={(v) => [v as number, label]} cursor={{ fill: "#ffffff08" }} />
-        <Bar dataKey="value" radius={[0, 6, 6, 0]}>
-          {data.map((_, i) => (
-            <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
-          ))}
-        </Bar>
+        <Bar dataKey="value" radius={[0, 6, 6, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );
 }
 
-function Kpi({ label, value }: { label: string; value: string }) {
+function Kpi({ label, value }: Readonly<{ label: string; value: string }>) {
   return (
     <div className="card p-3">
       <div className="text-xs" style={{ color: "var(--text-dim)" }}>{label}</div>
@@ -386,7 +399,7 @@ function Kpi({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Mini({ label, value }: { label: string; value: string }) {
+function Mini({ label, value }: Readonly<{ label: string; value: string }>) {
   return (
     <div className="rounded-lg p-2 text-center" style={{ background: "var(--surface-2)" }}>
       <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>{label}</div>
@@ -397,6 +410,6 @@ function Mini({ label, value }: { label: string; value: string }) {
 
 // tiny **bold** → <b>
 function mdBold(s: string): string {
-  const esc = s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return esc.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  const esc = s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return esc.replaceAll(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 }

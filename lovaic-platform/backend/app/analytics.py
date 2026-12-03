@@ -25,6 +25,12 @@ def _rng(seed_key: str):
 
 HOURS = [f"{h:02d}:00" for h in range(24)]
 
+# Shared zone / state names (used in several places below).
+ZONE_RIVERFRONT_GHAT_3 = "Riverfront Ghat 3"
+ZONE_LAKE_NORTH_BANK = "Lake north bank"
+STATE_MADHYA_PRADESH = "Madhya Pradesh"
+STATE_ALL_INDIA = "All India"
+
 
 def _daily_curve(base: float, peak_hours: list[int], amp: float, rnd) -> list[float]:
     out = []
@@ -55,10 +61,10 @@ def module_summary(module: str) -> dict:
                 {"name": "Mixed / organic", "value": 14},
             ],
             "hotspots": [
-                {"zone": "Riverfront Ghat 3", "score": 92, "trend": "up"},
+                {"zone": ZONE_RIVERFRONT_GHAT_3, "score": 92, "trend": "up"},
                 {"zone": "Market Rd junction", "score": 81, "trend": "flat"},
                 {"zone": "Bus Depot lane", "score": 74, "trend": "down"},
-                {"zone": "Lake north bank", "score": 69, "trend": "up"},
+                {"zone": ZONE_LAKE_NORTH_BANK, "score": 69, "trend": "up"},
             ],
         }
 
@@ -176,42 +182,42 @@ def shelf_alerts() -> list[dict]:
 
 def dustbin_network() -> dict:
     bins = [
-        {"id": "BIN-001", "zone": "Riverfront Ghat 3", "fill": 96, "status": "overflow", "lat": 23.176, "lng": 75.788},
+        {"id": "BIN-001", "zone": ZONE_RIVERFRONT_GHAT_3, "fill": 96, "status": "overflow", "lat": 23.176, "lng": 75.788},
         {"id": "BIN-014", "zone": "Market Rd junction", "fill": 88, "status": "overflow", "lat": 23.182, "lng": 75.779},
         {"id": "BIN-022", "zone": "Bus Depot lane", "fill": 61, "status": "filling", "lat": 23.169, "lng": 75.795},
         {"id": "BIN-030", "zone": "School Rd", "fill": 34, "status": "ok", "lat": 23.190, "lng": 75.771},
-        {"id": "BIN-041", "zone": "Lake north bank", "fill": 79, "status": "filling", "lat": 23.201, "lng": 75.766},
+        {"id": "BIN-041", "zone": ZONE_LAKE_NORTH_BANK, "fill": 79, "status": "filling", "lat": 23.201, "lng": 75.766},
     ]
     suggestions = [
-        {"zone": "Riverfront Ghat 3", "reason": "Recurring overflow + high litter score", "action": "Add 2 segregated bins + daily pickup"},
+        {"zone": ZONE_RIVERFRONT_GHAT_3, "reason": "Recurring overflow + high litter score", "action": "Add 2 segregated bins + daily pickup"},
         {"zone": "Tech Park gate", "reason": "High footfall, no bin within 200m", "action": "Install 1 new smart bin"},
-        {"zone": "Lake north bank", "reason": "Rising fill trend near water body", "action": "Upgrade to covered bin + weekly audit"},
+        {"zone": ZONE_LAKE_NORTH_BANK, "reason": "Rising fill trend near water body", "action": "Upgrade to covered bin + weekly audit"},
     ]
     return {"bins": bins, "suggestions": suggestions}
 
 
-def schemes(state: str = "Madhya Pradesh", category: str = "all") -> list[dict]:
+def schemes(state: str = STATE_MADHYA_PRADESH, category: str = "all") -> list[dict]:
     data = [
-        {"name": "Ladli Behna Yojana", "category": "economic", "state": "Madhya Pradesh",
+        {"name": "Ladli Behna Yojana", "category": "economic", "state": STATE_MADHYA_PRADESH,
          "benefit": "₹1,250/month to eligible women", "eligibility": "Women 21–60, family income < ₹2.5L",
          "dept": "Women & Child Development"},
-        {"name": "Mukhyamantri Annadoot Yojana", "category": "food", "state": "Madhya Pradesh",
+        {"name": "Mukhyamantri Annadoot Yojana", "category": "food", "state": STATE_MADHYA_PRADESH,
          "benefit": "Subsidised foodgrain transport & PDS access", "eligibility": "BPL / priority households",
          "dept": "Food & Civil Supplies"},
-        {"name": "MP Startup Policy Grant", "category": "business", "state": "Madhya Pradesh",
+        {"name": "MP Startup Policy Grant", "category": "business", "state": STATE_MADHYA_PRADESH,
          "benefit": "Up to ₹18L funding + lease-rent subsidy", "eligibility": "DPIIT-registered startups < 7 yrs",
          "dept": "MSME"},
-        {"name": "PM Vishwakarma", "category": "business", "state": "All India",
+        {"name": "PM Vishwakarma", "category": "business", "state": STATE_ALL_INDIA,
          "benefit": "₹15k toolkit + ₹1L–₹2L collateral-free loan", "eligibility": "Traditional artisans & craftspeople",
          "dept": "MSME (Central)"},
-        {"name": "Sambal 2.0", "category": "economic", "state": "Madhya Pradesh",
+        {"name": "Sambal 2.0", "category": "economic", "state": STATE_MADHYA_PRADESH,
          "benefit": "Maternity, education & accident assistance", "eligibility": "Unorganised-sector workers",
          "dept": "Labour"},
-        {"name": "PM-POSHAN", "category": "food", "state": "All India",
+        {"name": "PM-POSHAN", "category": "food", "state": STATE_ALL_INDIA,
          "benefit": "Free mid-day meals for schoolchildren", "eligibility": "Govt & aided school students",
          "dept": "Education (Central)"},
     ]
-    out = [s for s in data if s["state"] in (state, "All India")]
+    out = [s for s in data if s["state"] in (state, STATE_ALL_INDIA)]
     if category != "all":
         out = [s for s in out if s["category"] == category]
     return out

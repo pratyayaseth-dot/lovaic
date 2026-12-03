@@ -22,7 +22,7 @@ function downloadBlob(name: string, content: BlobPart, type: string) {
 
 function csvEscape(v: string | number): string {
   const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }
 
 interface Feed {
@@ -48,13 +48,30 @@ function makeFeed(
            url: streamUrl(src, mode, { count, fid, line, classes, gender }) };
 }
 
+type CameraWallProps = Readonly<{
+  accent?: string;
+  initial: { name: string; mode: DetectMode; count: boolean }[];
+}>;
+
+// Colour for the "Max stampede risk" metric.
+function maxRiskColor(risk: number): string {
+  if (risk >= 50) return "var(--red)";
+  if (risk >= 25) return "var(--amber)";
+  return "var(--green)";
+}
+
+// Colour for the per-camera risk pill.
+function riskPillColor(score: number): string {
+  if (score >= 75) return "var(--red)";
+  if (score >= 50) return "#ff8a4c";
+  if (score >= 25) return "var(--amber)";
+  return "var(--green)";
+}
+
 export default function CameraWall({
   accent = "#6c63ff",
   initial,
-}: {
-  accent?: string;
-  initial: { name: string; mode: DetectMode; count: boolean }[];
-}) {
+}: CameraWallProps) {
   const seed = useRef(0);
   // Build feeds on the client only — the stream URLs carry a Date.now() cache-
   // buster, so generating them during SSR would mismatch on hydration.
@@ -232,7 +249,7 @@ export default function CameraWall({
         <Metric label="Total IN" value={c?.in ?? 0} accent="var(--green)" />
         <Metric label="Total OUT" value={c?.out ?? 0} accent="var(--amber)" />
         <Metric label="Net occupancy" value={c?.net ?? 0} accent={accent} />
-        <Metric label="Max stampede risk" value={c?.max_risk ?? 0} accent={(c?.max_risk ?? 0) >= 50 ? "var(--red)" : (c?.max_risk ?? 0) >= 25 ? "var(--amber)" : "var(--green)"} />
+        <Metric label="Max stampede risk" value={c?.max_risk ?? 0} accent={maxRiskColor(c?.max_risk ?? 0)} />
       </div>
 
       {/* recording control */}
@@ -258,11 +275,11 @@ export default function CameraWall({
           </div>
         </div>
         {rec.on ? (
-          <button className="btn btn-primary" style={{ background: "linear-gradient(120deg, var(--red), var(--accent))" }} onClick={stopRec}>
+          <button type="button" className="btn btn-primary" style={{ background: "linear-gradient(120deg, var(--red), var(--accent))" }} onClick={stopRec}>
             ⏹ Stop &amp; download
           </button>
         ) : (
-          <button className="btn btn-primary" style={{ background: `linear-gradient(120deg, ${accent}, var(--brand))` }} onClick={startRec} disabled={feeds.length === 0}>
+          <button type="button" className="btn btn-primary" style={{ background: `linear-gradient(120deg, ${accent}, var(--brand))` }} onClick={startRec} disabled={feeds.length === 0}>
             ⏺ Start recording
           </button>
         )}
@@ -286,17 +303,17 @@ export default function CameraWall({
       {/* add-feed control */}
       <div className="card p-4 flex flex-wrap items-end gap-3">
         <label className="flex flex-col text-xs" style={{ color: "var(--text-dim)" }}>
-          Camera name
+          <span>Camera name</span>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Temple Gate"
             className="mt-1 px-3 py-2 rounded-lg outline-none" style={inp} />
         </label>
         <label className="flex flex-col text-xs" style={{ color: "var(--text-dim)" }}>
-          Source
+          <span>Source</span>
           <input value={src} onChange={(e) => setSrc(e.target.value)} placeholder="sample · rtsp://… · 0"
             className="mt-1 px-3 py-2 rounded-lg outline-none" style={{ ...inp, minWidth: 200 }} />
         </label>
         <label className="flex flex-col text-xs" style={{ color: "var(--text-dim)" }}>
-          Mode
+          <span>Mode</span>
           <select value={mode} onChange={(e) => setMode(e.target.value as DetectMode)}
             className="mt-1 px-3 py-2 rounded-lg outline-none" style={inp}>
             {MODES.map((m) => <option key={m} value={m}>{m}</option>)}
@@ -310,7 +327,7 @@ export default function CameraWall({
         </label>
         {count && (
           <label className="flex flex-col text-xs" style={{ color: "var(--text-dim)" }}>
-            Counting line
+            <span>Counting line</span>
             <select value={line} onChange={(e) => setLine(e.target.value as Line)}
               className="mt-1 px-3 py-2 rounded-lg outline-none" style={inp}>
               <option value="horizontal">— horizontal</option>
@@ -323,7 +340,7 @@ export default function CameraWall({
           <input value={classes} onChange={(e) => setClasses(e.target.value)} placeholder="e.g. person,dog,cat,cow"
             className="mt-1 px-3 py-2 rounded-lg outline-none" style={{ ...inp, minWidth: 180 }} />
         </label>
-        <button className="btn btn-primary" style={{ background: `linear-gradient(120deg, ${accent}, var(--brand))` }} onClick={addFeed}>
+        <button type="button" className="btn btn-primary" style={{ background: `linear-gradient(120deg, ${accent}, var(--brand))` }} onClick={addFeed}>
           + Add camera
         </button>
       </div>
@@ -331,7 +348,7 @@ export default function CameraWall({
       {/* bulk add — paste several stream URLs at once */}
       <div className="card p-4 flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
         <label className="flex flex-col text-xs flex-1" style={{ color: "var(--text-dim)" }}>
-          Add multiple feeds — one URL per line (uses the Mode + footfall setting above)
+          <span>Add multiple feeds — one URL per line (uses the Mode + footfall setting above)</span>
           <textarea
             value={bulk}
             onChange={(e) => setBulk(e.target.value)}
@@ -341,12 +358,13 @@ export default function CameraWall({
             style={inp}
           />
         </label>
-        <button className="btn btn-ghost" onClick={addMany}>+ Add all</button>
+        <button type="button" className="btn btn-ghost" onClick={addMany}>+ Add all</button>
       </div>
 
       {/* NVR discovery — scan an NVR and add all its cameras to the wall */}
       <div>
         <button
+          type="button"
           className="pill"
           style={{ cursor: "pointer", color: showDiscover ? accent : "var(--text-dim)", borderColor: showDiscover ? accent : "var(--border)" }}
           onClick={() => setShowDiscover((v) => !v)}
@@ -377,7 +395,7 @@ export default function CameraWall({
                   <span className="font-semibold text-sm">{f.name}</span>
                   <span className="pill" style={{ color: accent, borderColor: accent, fontSize: 10 }}>{f.mode}</span>
                 </div>
-                <button onClick={() => removeFeed(f.fid)} className="text-xs" style={{ color: "var(--text-faint)", cursor: "pointer", background: "none", border: "none" }}>
+                <button type="button" onClick={() => removeFeed(f.fid)} className="text-xs" style={{ color: "var(--text-faint)", cursor: "pointer", background: "none", border: "none" }}>
                   ✕
                 </button>
               </div>
@@ -420,9 +438,8 @@ const inp: React.CSSProperties = {
   color: "var(--text)",
 };
 
-function RiskPill({ score, level }: { score: number; level?: string }) {
-  const c =
-    score >= 75 ? "var(--red)" : score >= 50 ? "#ff8a4c" : score >= 25 ? "var(--amber)" : "var(--green)";
+function RiskPill({ score, level }: Readonly<{ score: number; level?: string }>) {
+  const c = riskPillColor(score);
   return (
     <span className="pill" style={{ color: c, borderColor: c, background: `${c}18`, fontSize: 10 }}>
       ⚠ risk {score} {level ? `· ${level}` : ""}
@@ -430,7 +447,7 @@ function RiskPill({ score, level }: { score: number; level?: string }) {
   );
 }
 
-function Metric({ label, value, accent }: { label: string; value: number; accent: string }) {
+function Metric({ label, value, accent }: Readonly<{ label: string; value: number; accent: string }>) {
   return (
     <div className="card p-4">
       <div className="text-xs" style={{ color: "var(--text-dim)" }}>{label}</div>

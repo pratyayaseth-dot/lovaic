@@ -50,6 +50,7 @@ function trigger(mode: DetectMode, s: FeedStat): { reason: string; sev: string }
 }
 
 interface Alert {
+  id: number; // stable React key
   t: number;
   text: string;
   reason: string;
@@ -58,10 +59,20 @@ interface Alert {
 
 const COOLDOWN_MS = 25000; // don't fire the slow VLM more than ~once/25s
 
-export default function SmartMonitor({ mode, accent = "#8b83ff" }: { mode: DetectMode; accent?: string }) {
+// Random per-component feed id, e.g. "sm-1k3x9qz". Uses the browser's crypto RNG
+// (works on plain http too, unlike crypto.randomUUID).
+function randomFeedId(): string {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return "sm-" + buf[0].toString(36);
+}
+
+type SmartMonitorProps = Readonly<{ mode: DetectMode; accent?: string }>;
+
+export default function SmartMonitor({ mode, accent = "#8b83ff" }: SmartMonitorProps) {
   const [url, setUrl] = useState("sample");
   const [active, setActive] = useState<string | null>(null);
-  const [fid] = useState(() => "sm-" + Math.random().toString(36).slice(2, 8));
+  const [fid] = useState(randomFeedId);
   const [stats, setStats] = useState<FeedStat | null>(null);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [auto, setAuto] = useState(true);
@@ -70,6 +81,7 @@ export default function SmartMonitor({ mode, accent = "#8b83ff" }: { mode: Detec
 
   const srcRef = useRef("");
   const lastRef = useRef(0);
+  const alertIdRef = useRef(0);
   const busyRef = useRef(false);
   const autoRef = useRef(auto);
   autoRef.current = auto;
@@ -83,9 +95,11 @@ export default function SmartMonitor({ mode, accent = "#8b83ff" }: { mode: Detec
     setAnalyzing(true);
     try {
       const r = await analyzeVLMFrame(srcRef.current, PROMPTS[mode] ?? PROMPTS.general, mode, tierRef.current);
-      setAlerts((a) => [{ t: Date.now(), text: r.text, reason, sev }, ...a].slice(0, 30));
+      const id = ++alertIdRef.current;
+      setAlerts((a) => [{ id, t: Date.now(), text: r.text, reason, sev }, ...a].slice(0, 30));
     } catch {
-      setAlerts((a) => [{ t: Date.now(), text: "LOVAIC SLM unreachable.", reason, sev: "info" }, ...a]);
+      const id = ++alertIdRef.current;
+      setAlerts((a) => [{ id, t: Date.now(), text: "LOVAIC SLM unreachable.", reason, sev: "info" }, ...a]);
     } finally {
       busyRef.current = false;
       setAnalyzing(false);
@@ -125,8 +139,11 @@ export default function SmartMonitor({ mode, accent = "#8b83ff" }: { mode: Detec
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, fid, mode]);
 
-  const sevColor = (s: string) =>
-    s === "high" || s === "critical" ? "var(--red)" : s === "moderate" ? "var(--amber)" : accent;
+  const sevColor = (s: string) => {
+    if (s === "high" || s === "critical") return "var(--red)";
+    if (s === "moderate") return "var(--amber)";
+    return accent;
+  };
 
   return (
     <div className="grid lg:grid-cols-2 gap-5">
@@ -135,7 +152,7 @@ export default function SmartMonitor({ mode, accent = "#8b83ff" }: { mode: Detec
         <div className="card p-4">
           <div className="flex gap-2 mb-3 flex-wrap">
             {SAMPLES.map((s) => (
-              <button key={s.label} className="pill" style={{ cursor: "pointer", color: "var(--text-dim)" }} onClick={() => setUrl(s.value)}>
+              <button type="button" key={s.label} className="pill" style={{ cursor: "pointer", color: "var(--text-dim)" }} onClick={() => setUrl(s.value)}>
                 {s.label}
               </button>
             ))}
@@ -149,9 +166,9 @@ export default function SmartMonitor({ mode, accent = "#8b83ff" }: { mode: Detec
               style={{ background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--text)" }}
             />
             {active ? (
-              <button className="btn btn-ghost" onClick={() => { setActive(null); srcRef.current = ""; }}>Stop</button>
+              <button type="button" className="btn btn-ghost" onClick={() => { setActive(null); srcRef.current = ""; }}>Stop</button>
             ) : (
-              <button className="btn btn-primary" style={{ background: `linear-gradient(120deg, ${accent}, var(--brand))` }} onClick={() => url.trim() && connect(url.trim())}>
+              <button type="button" className="btn btn-primary" style={{ background: `linear-gradient(120deg, ${accent}, var(--brand))` }} onClick={() => url.trim() && connect(url.trim())}>
                 Start
               </button>
             )}
@@ -186,12 +203,12 @@ export default function SmartMonitor({ mode, accent = "#8b83ff" }: { mode: Detec
           </label>
           <div className="flex gap-1">
             {(["lite", "pro"] as const).map((t) => (
-              <button key={t} className="pill" style={{ cursor: "pointer", fontSize: 10, color: tier === t ? "#fff" : "var(--text-dim)", background: tier === t ? accent : "transparent", borderColor: tier === t ? accent : "var(--border)" }} onClick={() => setTier(t)}>
+              <button type="button" key={t} className="pill" style={{ cursor: "pointer", fontSize: 10, color: tier === t ? "#fff" : "var(--text-dim)", background: tier === t ? accent : "transparent", borderColor: tier === t ? accent : "var(--border)" }} onClick={() => setTier(t)}>
                 {t === "lite" ? "SLM Lite 500M" : "SLM Pro 2B"}
               </button>
             ))}
           </div>
-          <button className="btn btn-primary ml-auto" style={{ background: `linear-gradient(120deg, ${accent}, var(--brand))` }} disabled={!active || analyzing} onClick={() => runSLM("manual", "info")}>
+          <button type="button" className="btn btn-primary ml-auto" style={{ background: `linear-gradient(120deg, ${accent}, var(--brand))` }} disabled={!active || analyzing} onClick={() => runSLM("manual", "info")}>
             {analyzing ? "Analyzing…" : "🧠 Analyze now"}
           </button>
         </div>
@@ -214,14 +231,13 @@ export default function SmartMonitor({ mode, accent = "#8b83ff" }: { mode: Detec
         {alerts.length === 0 && !analyzing && (
           <div className="text-sm" style={{ color: "var(--text-faint)" }}>
             YOLO watches every frame; when it detects a condition (crowd risk, no-helmet, waste…),
-            LOVAIC SLM analyzes that frame and posts a natural-language alert here. Or hit
-            <b> Analyze now</b> any time.
+            LOVAIC SLM analyzes that frame and posts a natural-language alert here. Or hit<b> Analyze now</b> any time.
           </div>
         )}
 
         <div className="flex flex-col gap-3 overflow-y-auto" style={{ maxHeight: 520 }}>
-          {alerts.map((a, i) => (
-            <div key={i} className="p-3 rounded-xl fade-up" style={{ background: "var(--surface-2)", borderLeft: `3px solid ${sevColor(a.sev)}` }}>
+          {alerts.map((a) => (
+            <div key={a.id} className="p-3 rounded-xl fade-up" style={{ background: "var(--surface-2)", borderLeft: `3px solid ${sevColor(a.sev)}` }}>
               <div className="flex items-center justify-between mb-1">
                 <span className="pill" style={{ fontSize: 10, color: sevColor(a.sev), borderColor: sevColor(a.sev) }}>
                   {a.reason}

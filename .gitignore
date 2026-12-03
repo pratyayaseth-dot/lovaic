@@ -15,3 +15,6 @@ RLAI_LOVAIC_trained_model_1_Augmentation.h5
 
 # client-confidential source data (POS xlsx + solution blueprint) — do NOT publish
 YumDoc/
+
+lovaic-platform/backend/.venv/
+lovaic-platform/.scannerwork/

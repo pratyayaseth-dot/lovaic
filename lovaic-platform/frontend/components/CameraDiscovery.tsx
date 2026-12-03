@@ -8,18 +8,27 @@ const VENDORS = [
   { id: "generic", label: "Generic / ONVIF" },
 ];
 
+type CameraDiscoveryProps = Readonly<{
+  accent?: string;
+  onConnect: (url: string) => void;
+  onConnectMany?: (urls: string[]) => void;
+  connectLabel?: string;
+}>;
+
+type CameraCardProps = Readonly<{
+  cam: DiscoveredCamera;
+  accent: string;
+  onConnect: (url: string) => void;
+  connectLabel?: string;
+}>;
+
 // NVR / IP-camera discovery: enter NVR details → list live channels → click Connect.
 export default function CameraDiscovery({
   accent = "#6c63ff",
   onConnect,
   onConnectMany,
   connectLabel = "Connect",
-}: {
-  accent?: string;
-  onConnect: (url: string) => void;
-  onConnectMany?: (urls: string[]) => void;
-  connectLabel?: string;
-}) {
+}: CameraDiscoveryProps) {
   const [host, setHost] = useState("");
   const [user, setUser] = useState("admin");
   const [pwd, setPwd] = useState("");
@@ -67,32 +76,32 @@ export default function CameraDiscovery({
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-3">
         <label className="flex flex-col text-xs col-span-2 md:col-span-1" style={{ color: "var(--text-dim)" }}>
-          NVR IP / host
-          <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="14.195.152.243"
+          <span>NVR IP / host</span>
+          <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="e.g. 192.168.1.x or nvr.example.com"
             className="mt-1 px-3 py-2 rounded-lg outline-none text-sm" style={field} />
         </label>
         <label className="flex flex-col text-xs" style={{ color: "var(--text-dim)" }}>
-          Username
+          <span>Username</span>
           <input value={user} onChange={(e) => setUser(e.target.value)} placeholder="admin"
             className="mt-1 px-3 py-2 rounded-lg outline-none text-sm" style={field} />
         </label>
         <label className="flex flex-col text-xs" style={{ color: "var(--text-dim)" }}>
-          Password
+          <span>Password</span>
           <input value={pwd} onChange={(e) => setPwd(e.target.value)} type="password" placeholder="••••••"
             className="mt-1 px-3 py-2 rounded-lg outline-none text-sm" style={field} />
         </label>
         <label className="flex flex-col text-xs" style={{ color: "var(--text-dim)" }}>
-          RTSP port
+          <span>RTSP port</span>
           <input value={port} onChange={(e) => setPort(+e.target.value || 554)} type="number"
             className="mt-1 px-3 py-2 rounded-lg outline-none text-sm" style={field} />
         </label>
         <label className="flex flex-col text-xs" style={{ color: "var(--text-dim)" }}>
-          Channels to scan
+          <span>Channels to scan</span>
           <input value={channels} onChange={(e) => setChannels(Math.min(64, +e.target.value || 1))} type="number"
             className="mt-1 px-3 py-2 rounded-lg outline-none text-sm" style={field} />
         </label>
         <label className="flex flex-col text-xs" style={{ color: "var(--text-dim)" }}>
-          Brand
+          <span>Brand</span>
           <select value={vendor} onChange={(e) => setVendor(e.target.value)}
             className="mt-1 px-3 py-2 rounded-lg outline-none text-sm" style={field}>
             {VENDORS.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
@@ -101,6 +110,7 @@ export default function CameraDiscovery({
       </div>
 
       <button
+        type="button"
         className="btn btn-primary w-full"
         style={{ background: `linear-gradient(120deg, ${accent}, var(--brand))` }}
         onClick={scan}
@@ -130,6 +140,7 @@ export default function CameraDiscovery({
             </div>
             {onConnectMany && res.cameras.length > 0 && (
               <button
+                type="button"
                 className="btn btn-primary"
                 style={{ background: `linear-gradient(120deg, ${accent}, var(--brand))`, padding: "0.4rem 0.8rem", fontSize: 13 }}
                 onClick={() => onConnectMany(res.cameras.map((c) => c.url))}
@@ -150,7 +161,7 @@ export default function CameraDiscovery({
   );
 }
 
-function CameraCard({ cam, accent, onConnect, connectLabel = "Connect" }: { cam: DiscoveredCamera; accent: string; onConnect: (url: string) => void; connectLabel?: string }) {
+function CameraCard({ cam, accent, onConnect, connectLabel = "Connect" }: CameraCardProps) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -175,13 +186,14 @@ function CameraCard({ cam, accent, onConnect, connectLabel = "Connect" }: { cam:
       </div>
       <div className="flex gap-2">
         <button
+          type="button"
           className="btn btn-primary flex-1"
           style={{ background: `linear-gradient(120deg, ${accent}, var(--brand))`, padding: "0.4rem 0.6rem", fontSize: 13 }}
           onClick={() => onConnect(cam.url)}
         >
           {connectLabel}
         </button>
-        <button className="pill" style={{ cursor: "pointer", color: "var(--text-dim)", fontSize: 11 }} onClick={copy}>
+        <button type="button" className="pill" style={{ cursor: "pointer", color: "var(--text-dim)", fontSize: 11 }} onClick={copy}>
           {copied ? "✓ Copied" : "Copy URL"}
         </button>
       </div>
